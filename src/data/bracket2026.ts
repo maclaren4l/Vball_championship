@@ -492,7 +492,12 @@ export function applyPickWithCascade(
   matchId: string,
   teamId: string
 ): PicksMap {
-  const next = { ...picks, [matchId]: teamId };
+  const next = { ...picks };
+  if (next[matchId] === teamId) {
+    delete next[matchId];
+  } else {
+    next[matchId] = teamId;
+  }
 
   // Clean up any downstream picks that are no longer valid
   const resolved = resolveBracket(next);
