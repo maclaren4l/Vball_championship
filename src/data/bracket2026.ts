@@ -548,31 +548,47 @@ export function autoFillChalk(
 }
 
 export const ROUND_POINTS: Record<number, number> = {
-  1: 10,
-  2: 20,
-  3: 40,
-  4: 80,
-  5: 160,
-  6: 320,
+  1: 1,
+  2: 1,
+  3: 1,
+  4: 1,
+  5: 1,
+  6: 1,
 };
+
+export interface RoundScore {
+  points: number;
+  decided: number;
+  total: number;
+}
 
 export function scoreBracket(
   picks: PicksMap,
-  officialResults: PicksMap
+  verifiedOfficialResults: PicksMap
 ): {
   points: number;
   correct: number;
   decided: number;
   maxPossible: number;
+  byRound: Record<number, RoundScore>;
 } {
   let points = 0;
   let correct = 0;
   let decided = 0;
   let maxPossible = 0;
 
-  // Determine which teams are already eliminated in officialResults
+  const byRound: Record<number, RoundScore> = {
+    1: { points: 0, decided: 0, total: 32 },
+    2: { points: 0, decided: 0, total: 16 },
+    3: { points: 0, decided: 0, total: 8 },
+    4: { points: 0, decided: 0, total: 4 },
+    5: { points: 0, decided: 0, total: 2 },
+    6: { points: 0, decided: 0, total: 1 },
+  };
+
+  // Determine which teams are already eliminated in verifiedOfficialResults
   const eliminated = new Set<string>();
-  const officialResolved = resolveBracket(officialResults);
+  const officialResolved = resolveBracket(verifiedOfficialResults);
   for (const m of ALL_MATCHUPS) {
     const r = officialResolved[m.id];
     if (r.winnerId && r.topTeam && r.bottomTeam) {
@@ -583,21 +599,23 @@ export function scoreBracket(
   }
 
   for (const m of ALL_MATCHUPS) {
-    const pts = ROUND_POINTS[m.round] ?? 0;
-    const officialWinner = officialResults[m.id];
+    const pts = ROUND_POINTS[m.round] ?? 1;
+    const officialWinner = verifiedOfficialResults[m.id];
     const playerPick = picks[m.id];
 
     if (officialWinner) {
       decided++;
+      byRound[m.round].decided++;
       if (playerPick === officialWinner) {
         points += pts;
         maxPossible += pts;
         correct++;
+        byRound[m.round].points += pts;
       }
     } else if (playerPick && !eliminated.has(playerPick)) {
       maxPossible += pts;
     }
   }
 
-  return { points, correct, decided, maxPossible };
+  return { points, correct, decided, maxPossible, byRound };
 }

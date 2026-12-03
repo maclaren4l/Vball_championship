@@ -21,6 +21,7 @@ import {
   autoFillChalk,
   isMatchupLocked,
   resolveBracket,
+  scoreBracket,
 } from "@/data/bracket2026";
 import { BracketCanvas } from "@/components/BracketCanvas";
 import { LeaderboardModal } from "@/components/LeaderboardModal";
@@ -47,6 +48,7 @@ export default function HomePage() {
   const [allPlayerPicks, setAllPlayerPicks] =
     useState<Record<PlayerId, PicksMap>>(EMPTY_PLAYERS);
   const [officialResults, setOfficialResults] = useState<PicksMap>({});
+  const [apiVerifiedResults, setApiVerifiedResults] = useState<PicksMap>({});
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
     "idle"
@@ -231,6 +233,7 @@ export default function HomePage() {
       if (data.syncedAt) setLastSyncedAt(data.syncedAt);
 
       if (data.officialResults && Object.keys(data.officialResults).length > 0) {
+        setApiVerifiedResults(data.officialResults);
         setOfficialResults((prev) => {
           const merged = { ...prev, ...data.officialResults };
           if (JSON.stringify(merged) !== JSON.stringify(prev)) {
@@ -324,6 +327,11 @@ export default function HomePage() {
   };
 
   const activePlayerObj = PLAYERS.find((p) => p.id === activeMode);
+  const totalApiConcluded = Object.keys(apiVerifiedResults).length;
+  const activePlayerScore = useMemo(() => {
+    if (!activePlayerObj) return null;
+    return scoreBracket(allPlayerPicks[activePlayerObj.id] ?? {}, apiVerifiedResults);
+  }, [activePlayerObj, allPlayerPicks, apiVerifiedResults]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
@@ -386,6 +394,11 @@ export default function HomePage() {
                 <span className="text-[11px] font-semibold opacity-65 tabular-nums">
                   {count}/63
                 </span>
+                {totalApiConcluded > 0 && (
+                  <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-white">
+                    {scoreBracket(allPlayerPicks[p.id] ?? {}, apiVerifiedResults).points} pts
+                  </span>
+                )}
               </button>
             );
           })}
@@ -505,6 +518,11 @@ export default function HomePage() {
                   {activePlayerObj.name}&apos;s
                 </strong>{" "}
                 bracket — click any team to advance them.
+                {activePlayerScore && totalApiConcluded > 0 && (
+                  <span className="ml-2 font-bold text-emerald-700">
+                    • Score: {activePlayerScore.points}/{activePlayerScore.decided} pts (NCAA API verified)
+                  </span>
+                )}
               </span>
               <button
                 type="button"
@@ -548,7 +566,7 @@ export default function HomePage() {
         isOpen={isLeaderboardOpen}
         onClose={() => setIsLeaderboardOpen(false)}
         allPlayerPicks={allPlayerPicks}
-        officialResults={officialResults}
+        verifiedResults={apiVerifiedResults}
         onSelectPlayer={(id) => setActiveMode(id)}
       />
 
