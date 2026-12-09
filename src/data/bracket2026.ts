@@ -430,7 +430,10 @@ export interface ResolvedMatchup {
   winnerId?: string;
 }
 
-export function resolveBracket(picks: PicksMap): Record<string, ResolvedMatchup> {
+export function resolveBracket(
+  picks: PicksMap,
+  officialFallback?: PicksMap
+): Record<string, ResolvedMatchup> {
   const resolved: Record<string, ResolvedMatchup> = {};
 
   for (const m of ALL_MATCHUPS) {
@@ -474,6 +477,21 @@ export function resolveBracket(picks: PicksMap): Record<string, ResolvedMatchup>
     }
   }
 
+  // Fill any unpicked (TBD) slots with official tournament teams if provided
+  if (officialFallback && Object.keys(officialFallback).length > 0) {
+    const officialResolved = resolveBracket(officialFallback);
+    for (const m of ALL_MATCHUPS) {
+      const state = resolved[m.id];
+      const off = officialResolved[m.id];
+      if (!state.topTeam && off?.topTeam) {
+        state.topTeam = off.topTeam;
+      }
+      if (!state.bottomTeam && off?.bottomTeam) {
+        state.bottomTeam = off.bottomTeam;
+      }
+    }
+  }
+
   // Validate round 6 winner
   const champ = resolved["championship"];
   if (
@@ -490,7 +508,8 @@ export function resolveBracket(picks: PicksMap): Record<string, ResolvedMatchup>
 export function applyPickWithCascade(
   picks: PicksMap,
   matchId: string,
-  teamId: string
+  teamId: string,
+  officialFallback?: PicksMap
 ): PicksMap {
   const next = { ...picks };
   if (next[matchId] === teamId) {
@@ -500,7 +519,7 @@ export function applyPickWithCascade(
   }
 
   // Clean up any downstream picks that are no longer valid
-  const resolved = resolveBracket(next);
+  const resolved = resolveBracket(next, officialFallback);
   const cleaned: PicksMap = {};
   for (const m of ALL_MATCHUPS) {
     const r = resolved[m.id];
@@ -528,11 +547,12 @@ export function isMatchupLocked(
 
 export function autoFillChalk(
   existingPicks: PicksMap,
-  lockedIds?: Set<string>
+  lockedIds?: Set<string>,
+  officialFallback?: PicksMap
 ): PicksMap {
   const picks = { ...existingPicks };
   for (let round = 1; round <= 6; round++) {
-    const resolved = resolveBracket(picks);
+    const resolved = resolveBracket(picks, officialFallback);
     for (const m of ALL_MATCHUPS) {
       if (m.round !== round) continue;
       if (picks[m.id] || lockedIds?.has(m.id)) continue;

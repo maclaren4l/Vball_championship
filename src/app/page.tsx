@@ -202,7 +202,16 @@ export default function HomePage() {
     return allPlayerPicks[activeMode] ?? {};
   }, [activeMode, allPlayerPicks, officialResults]);
 
-  const resolved = useMemo(() => resolveBracket(activePicks), [activePicks]);
+  const resolved = useMemo(
+    () =>
+      resolveBracket(
+        activePicks,
+        activeMode === "compare" || activeMode === "official"
+          ? undefined
+          : officialResults
+      ),
+    [activePicks, activeMode, officialResults]
+  );
 
   const liveStatuses = useMemo(() => {
     const map: Record<string, string> = {};
@@ -270,7 +279,12 @@ export default function HomePage() {
       if (lockedIds.has(matchId)) return;
 
       const current = allPlayerPicks[activeMode] ?? {};
-      const nextPlayerPicks = applyPickWithCascade(current, matchId, teamId);
+      const nextPlayerPicks = applyPickWithCascade(
+        current,
+        matchId,
+        teamId,
+        officialResults
+      );
       const nextAll = { ...allPlayerPicks, [activeMode]: nextPlayerPicks };
       setAllPlayerPicks(nextAll);
       persistUpdate(nextAll, officialResults, "player", activeMode);
@@ -286,7 +300,11 @@ export default function HomePage() {
       persistUpdate(allPlayerPicks, nextOfficial, "official");
       return;
     }
-    const nextPlayerPicks = autoFillChalk(allPlayerPicks[activeMode] ?? {}, lockedIds);
+    const nextPlayerPicks = autoFillChalk(
+      allPlayerPicks[activeMode] ?? {},
+      lockedIds,
+      officialResults
+    );
     const nextAll = { ...allPlayerPicks, [activeMode]: nextPlayerPicks };
     setAllPlayerPicks(nextAll);
     persistUpdate(nextAll, officialResults, "player", activeMode);
